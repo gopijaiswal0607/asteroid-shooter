@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Void Walker - Squad Commander</title>
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #ff00ea;
+            --warning: #ffaa00;
+            --burst: #00ff88;
+            --clone: #a855f7;
+            --bg: #010409;
+            --text: #ffffff;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            background: radial-gradient(circle at center, #0f172a 0%, #010409 100%);
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            color: var(--text);
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px var(--primary);
+        }
+
+        #weapon-selector {
+            position: absolute;
+            bottom: 140px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 15px;
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .weapon-btn {
+            width: 55px;
+            height: 55px;
+            border-radius: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            font-size: 24px;
+            background: rgba(255, 255, 255, 0.05);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .weapon-btn.active {
+            border-color: var(--primary);
+            background: rgba(0, 242, 255, 0.2);
+            box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
+            transform: translateY(-10px) scale(1.1);
+        }
+
+        .weapon-btn.skill {
+            border-color: var(--clone);
+            background: rgba(168, 85, 247, 0.1);
+        }
+
+        .weapon-btn.skill:active {
+            transform: scale(0.9);
+            background: rgba(168, 85, 247, 0.3);
+        }
+
+        #touch-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 30px;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .control-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            touch-action: none;
+            font-size: 36px;
+            color: white;
+            transition: 0.1s;
+        }
+
+        .control-btn:active {
+            background: rgba(0, 242, 255, 0.2);
+            border-color: var(--primary);
+            transform: scale(0.95);
+        }
+
+        .btn-fire {
+            background: rgba(255, 0, 234, 0.15);
+            border-color: rgba(255, 0, 234, 0.3);
+            color: var(--secondary);
+            width: 120px;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            z-index: 1000;
+        }
+
+        .menu-content {
+            text-align: center;
+            padding: 50px;
+            border: 2px solid rgba(0, 242, 255, 0.4);
+            border-radius: 50px;
+            background: rgba(15, 23, 42, 0.98);
+            max-width: 500px;
+            box-shadow: 0 0 100px rgba(0, 242, 255, 0.2);
+        }
+
+        h1 { font-size: 52px; margin: 0 0 15px 0; color: var(--primary); text-transform: uppercase; letter-spacing: 10px; }
+        p { color: #94a3b8; line-height: 1.8; font-size: 18px; margin-bottom: 30px; }
+        .start-btn { padding: 22px 70px; font-size: 22px; background: var(--primary); color: #020617; border: none; border-radius: 20px; cursor: pointer; font-weight: 900; letter-spacing: 2px; transition: 0.3s; }
+        .start-btn:hover { transform: translateY(-5px); box-shadow: 0 15px 40px var(--primary); }
+        
+        #clone-count { position: absolute; top: 70px; right: 30px; color: var(--clone); font-weight: 900; font-size: 20px; text-shadow: 0 0 10px var(--clone); }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="ui-layer">
+        <div class="stats">
+            <div id="score-display">SCORE: 0</div>
+            <div id="lives-display">LIVES: 3</div>
+        </div>
+        <div id="clone-count">SQUAD: 0/5</div>
+
+        <div id="weapon-selector">
+            <div class="weapon-btn active" id="wep-gun" title="Gun (1)">🔫</div>
+            <div class="weapon-btn" id="wep-triple" title="Triple (2)">🔱</div>
+            <div class="weapon-btn" id="wep-bomb" title="Bomb (3)">💣</div>
+            <div class="weapon-btn" id="wep-burst" title="Burst (4)">⛈️</div>
+            <div class="weapon-btn skill" id="btn-clone-skill" title="DEPLOY CLONE (5)">👥</div>
+        </div>
+        
+        <div id="touch-controls">
+            <div class="control-group">
+                <div class="control-btn" id="btn-left">↺</div>
+                <div class="control-btn" id="btn-right">↻</div>
+            </div>
+            <div class="control-group">
+                <div class="control-btn" id="btn-up">🚀</div>
+                <div class="control-btn btn-fire" id="btn-shoot">💥</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <div class="menu-content" id="start-menu">
+            <h1>VOID COMMAND</h1>
+            <p>Master the squad tactics.<br>
+            <b>1-4</b> Select your Weapon Arsenal.<br>
+            <b>5 / Click 👥</b> Deploy a Clone instantly.<br>
+            <b>Enter / Space</b> to Fire all units!</p>
+            <button class="start-btn" onclick="startGame()">INITIATE OPS</button>
+        </div>
+        <div class="menu-content hidden" id="game-over-menu">
+            <h1 style="color: var(--secondary);">COMMANDER DOWN</h1>
+            <p id="final-score">Final Score: 0</p>
+            <button class="start-btn" onclick="startGame()">REDEPLOY SQUAD</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreDisplay = document.getElementById('score-display');
+    const livesDisplay = document.getElementById('lives-display');
+    const cloneCountDisplay = document.getElementById('clone-count');
+    const overlay = document.getElementById('overlay');
+    const startMenu = document.getElementById('start-menu');
+    const gameOverMenu = document.getElementById('game-over-menu');
+    const finalScoreTxt = document.getElementById('final-score');
+
+    let gameActive = false;
+    let score = 0;
+    let lives = 3;
+    let screenWidth, screenHeight;
+    let particles = [];
+    let asteroids = [];
+    let bullets = [];
+    let clones = [];
+    let player;
+    let shakeAmount = 0;
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'Digit1') setWeapon('gun');
+        if (e.code === 'Digit2') setWeapon('triple');
+        if (e.code === 'Digit3') setWeapon('bomb');
+        if (e.code === 'Digit4') setWeapon('burst');
+        if (e.code === 'Digit5') deployCloneAction();
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    const touchState = { left: false, right: false, up: false, shoot: false };
+    const setupTouch = (id, key) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); touchState[key] = true; });
+        btn.addEventListener('touchend', (e) => { e.preventDefault(); touchState[key] = false; });
+    };
+    setupTouch('btn-left', 'left');
+    setupTouch('btn-right', 'right');
+    setupTouch('btn-up', 'up');
+    setupTouch('btn-shoot', 'shoot');
+
+    function setWeapon(type) {
+        if (!player) return;
+        player.weaponType = type;
+        document.querySelectorAll('.weapon-btn:not(.skill)').forEach(btn => btn.classList.remove('active'));
+        const activeBtn = document.getElementById(`wep-${type}`);
+        if (activeBtn) activeBtn.classList.add('active');
+    }
+
+    document.getElementById('wep-gun').onclick = () => setWeapon('gun');
+    document.getElementById('wep-triple').onclick = () => setWeapon('triple');
+    document.getElementById('wep-bomb').onclick = () => setWeapon('bomb');
+    document.getElementById('wep-burst').onclick = () => setWeapon('burst');
+    document.getElementById('btn-clone-skill').onclick = () => deployCloneAction();
+
+    function deployCloneAction() {
+        if (!gameActive || !player) return;
+        if (clones.length < 5) {
+            const side = clones.length % 2 === 0 ? 1 : -1;
+            const row = Math.floor(clones.length / 2) + 1;
+            clones.push(new Actor(player.x, player.y, true, {x: side * 70, y: -row * 50}));
+            cloneCountDisplay.innerText = `SQUAD: ${clones.length}/5`;
+            createExplosion(player.x, player.y, '#a855f7', 30, 5);
+            shakeAmount = 15;
+        }
+    }
+
+    function resize() {
+        screenWidth = window.innerWidth;
+        screenHeight = window.innerHeight;
+        canvas.width = screenWidth;
+        canvas.height = screenHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    class Actor {
+        constructor(x, y, isClone = false, offset = {x:0, y:0}) {
+            this.x = x;
+            this.y = y;
+            this.isClone = isClone;
+            this.offset = offset;
+            this.radius = 28; // Massive persona size
+            this.angle = -Math.PI / 2;
+            this.velocity = { x: 0, y: 0 };
+            this.friction = 0.985;
+            this.acceleration = 0.3;
+            this.rotationSpeed = 0.12;
+            this.weaponType = 'gun';
+            this.lastShot = 0;
+            this.recoil = 0;
+            this.muzzleFlash = 0;
+            this.blink = 0;
+        }
+
+        update(leader = null) {
+            if (!this.isClone) {
+                if (keys['ArrowLeft'] || keys['KeyA'] || touchState.left) this.angle -= this.rotationSpeed;
+                if (keys['ArrowRight'] || keys['KeyD'] || touchState.right) this.angle += this.rotationSpeed;
+
+                if (keys['ArrowUp'] || keys['KeyW'] || touchState.up) {
+                    this.velocity.x += Math.cos(this.angle) * this.acceleration;
+                    this.velocity.y += Math.sin(this.angle) * this.acceleration;
+                    if (Math.random() > 0.4) createExplosion(this.x - Math.cos(this.angle) * 20, this.y - Math.sin(this.angle) * 20, '#00f2ff', 2, 1);
+                }
+
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+            } else {
+                // Clones strictly follow formation and mimic weapon
+                const targetX = leader.x + (Math.cos(leader.angle + Math.PI/2) * this.offset.x) + (Math.cos(leader.angle) * this.offset.y);
+                const targetY = leader.y + (Math.sin(leader.angle + Math.PI/2) * this.offset.x) + (Math.sin(leader.angle) * this.offset.y);
+                
+                this.x += (targetX - this.x) * 0.15;
+                this.y += (targetY - this.y) * 0.15;
+                this.angle = leader.angle;
+                this.weaponType = leader.weaponType;
+            }
+
+            if (this.x < -this.radius) this.x = screenWidth + this.radius;
+            if (this.x > screenWidth + this.radius) this.x = -this.radius;
+            if (this.y < -this.radius) this.y = screenHeight + this.radius;
+            if (this.y > screenHeight + this.radius) this.y = -this.radius;
+
+            if (this.blink > 0) this.blink--;
+            if (this.recoil > 0) this.recoil *= 0.75;
+            if (this.muzzleFlash > 0) this.muzzleFlash--;
+        }
+
+        shoot() {
+            const muzzleDist = 48;
+            const muzzleX = this.x + Math.cos(this.angle) * muzzleDist;
+            const muzzleY = this.y + Math.sin(this.angle) * muzzleDist;
+            this.recoil = 12;
+            this.muzzleFlash = 5;
+
+            if (this.weaponType === 'gun') {
+                bullets.push(new Projectile(muzzleX, muzzleY, this.angle, 'bullet'));
+            } else if (this.weaponType === 'triple') {
+                bullets.push(new Projectile(muzzleX, muzzleY, this.angle - 0.15, 'bullet'));
+                bullets.push(new Projectile(muzzleX, muzzleY, this.angle, 'bullet'));
+                bullets.push(new Projectile(muzzleX, muzzleY, this.angle + 0.15, 'bullet'));
+            } else if (this.weaponType === 'bomb') {
+                bullets.push(new Projectile(muzzleX, muzzleY, this.angle, 'bomb'));
+            } else if (this.weaponType === 'burst') {
+                for(let i=0; i<12; i++) {
+                    const offset = (Math.random() - 0.5) * 0.7;
+                    const p = new Projectile(muzzleX, muzzleY, this.angle + offset, 'bullet');
+                    p.life = 15 + Math.random() * 20;
+                    p.speed = 12 + Math.random() * 10;
+                    bullets.push(p);
+                }
+            }
+            this.lastShot = Date.now();
+        }
+
+        draw() {
+            if (this.blink % 10 > 5) return;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle + Math.PI/2);
+            
+            const mainColor = this.isClone ? '#a855f7' : '#ffffff';
+            const accentColor = this.isClone ? '#e9d5ff' : '#00f2ff';
+
+            // Legs (Thick armor)
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-12, 5, 10, 18);
+            ctx.fillRect(2, 5, 10, 18);
+
+            // Torso (Detailed Plate)
+            ctx.fillStyle = this.isClone ? '#4c1d95' : '#334155';
+            ctx.beginPath();
+            ctx.roundRect(-16, -16, 32, 32, 10);
+            ctx.fill();
+            ctx.strokeStyle = mainColor;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Tactical Lights
+            ctx.fillStyle = accentColor;
+            ctx.beginPath(); ctx.arc(-8, -8, 2, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(8, -8, 2, 0, Math.PI*2); ctx.fill();
+
+            // Arms holding heavy rifle
+            ctx.fillStyle = '#1e293b';
+            ctx.save();
+            ctx.rotate(-0.35);
+            ctx.fillRect(10, -15, 10, 30);
+            ctx.restore();
+
+            // Heavy Tactical Rifle
+            ctx.save();
+            ctx.translate(0, -this.recoil);
+            // Barrel with Rail
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(12, -50, 8, 55); 
+            // Scope & Laser
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(14, -30, 4, 10);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(18, -45, 1, 5); // Red laser dot indicator
+            
+            // Muzzle Flash
+            if (this.muzzleFlash > 0) {
+                ctx.fillStyle = '#fff';
+                ctx.shadowBlur = 25;
+                ctx.shadowColor = accentColor;
+                ctx.beginPath();
+                ctx.arc(16, -58, 15, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Helmet (Heavy)
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.arc(0, -22, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = mainColor;
+            ctx.stroke();
+
+            // Visor (Tactical Shield)
+            const visorGrad = ctx.createLinearGradient(-10, -28, 10, -28);
+            visorGrad.addColorStop(0, '#000');
+            visorGrad.addColorStop(0.5, accentColor);
+            visorGrad.addColorStop(1, '#000');
+            ctx.fillStyle = visorGrad;
+            ctx.beginPath();
+            ctx.roundRect(-10, -28, 20, 10, 5);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    class Projectile {
+        constructor(x, y, angle, type) {
+            this.x = x; this.y = y; this.type = type;
+            this.speed = type === 'bomb' ? 8 : 20;
+            this.velocity = { x: Math.cos(angle) * this.speed, y: Math.sin(angle) * this.speed };
+            this.radius = type === 'bomb' ? 10 : 5;
+            this.life = type === 'bomb' ? 120 : 75;
+            this.destroyed = false;
+        }
+
+        update() {
+            this.x += this.velocity.x; this.y += this.velocity.y;
+            this.life--;
+            if (this.x < 0) this.x = screenWidth; if (this.x > screenWidth) this.x = 0;
+            if (this.y < 0) this.y = screenHeight; if (this.y > screenHeight) this.y = 0;
+        }
+
+        draw() {
+            ctx.save();
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = this.type === 'bomb' ? '#ffaa00' : '#ff00ea';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+        
+        explode() {
+            this.destroyed = true;
+            if (this.type === 'bomb') {
+                shakeAmount = 35;
+                createExplosion(this.x, this.y, '#ffaa00', 70, 12);
+                asteroids.forEach(a => {
+                    const dx = a.x - this.x; const dy = a.y - this.y;
+                    if ((dx*dx + dy*dy) < 240 * 240) a.pendingDestroy = true;
+                });
+            } else { shakeAmount = 8; }
+        }
+    }
+
+    class Asteroid {
+        constructor(x, y, radius, level) {
+            this.x = x || Math.random() * screenWidth;
+            this.y = y || Math.random() * screenHeight;
+            this.level = level || 3; 
+            this.radius = radius || (this.level === 3 ? 75 : this.level === 2 ? 40 : 18);
+            const speed = (4 - this.level) * 1.8;
+            this.velocity = { x: (Math.random() - 0.5) * speed, y: (Math.random() - 0.5) * speed };
+            this.rotation = Math.random() * Math.PI * 2;
+            this.rotationVel = (Math.random() - 0.5) * 0.04;
+            this.pendingDestroy = false;
+            this.points = [];
+            for (let i = 0; i < 14; i++) {
+                const angle = (i / 14) * Math.PI * 2;
+                const dist = this.radius * (0.8 + Math.random() * 0.4);
+                this.points.push({ x: Math.cos(angle) * dist, y: Math.sin(angle) * dist });
+            }
+        }
+        update() {
+            this.x += this.velocity.x; this.y += this.velocity.y;
+            this.rotation += this.rotationVel;
+            if (this.x < -this.radius) this.x = screenWidth + this.radius;
+            if (this.x > screenWidth + this.radius) this.x = -this.radius;
+            if (this.y < -this.radius) this.y = screenHeight + this.radius;
+            if (this.y > screenHeight + this.radius) this.y = -this.radius;
+        }
+        draw() {
+            ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rotation);
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 4; ctx.beginPath();
+            ctx.moveTo(this.points[0].x, this.points[0].y);
+            for (let i = 1; i < this.points.length; i++) ctx.lineTo(this.points[i].x, this.points[i].y);
+            ctx.closePath(); ctx.stroke();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)'; ctx.fill(); ctx.restore();
+        }
+    }
+
+    class Particle {
+        constructor(x, y, color, size, speed) {
+            this.x = x; this.y = y; this.color = color;
+            this.size = size || Math.random() * 4 + 1;
+            const angle = Math.random() * Math.PI * 2;
+            const force = speed || Math.random() * 6;
+            this.velocity = { x: Math.cos(angle) * force, y: Math.sin(angle) * force };
+            this.alpha = 1; this.decay = 0.02 + Math.random() * 0.02;
+        }
+        update() { this.x += this.velocity.x; this.y += this.velocity.y; this.alpha -= this.decay; }
+        draw() { ctx.save(); ctx.globalAlpha = Math.max(0, this.alpha); ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+    }
+
+    function createExplosion(x, y, color, count = 10, speed = null) {
+        for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color, null, speed));
+    }
+
+    function startGame() {
+        gameActive = true; score = 0; lives = 3;
+        scoreDisplay.innerText = `SCORE: ${score}`; livesDisplay.innerText = `LIVES: ${lives}`;
+        cloneCountDisplay.innerText = `SQUAD: 0/5`;
+        overlay.classList.add('hidden'); startMenu.classList.add('hidden'); gameOverMenu.classList.add('hidden');
+        asteroids = []; bullets = []; particles = []; clones = [];
+        player = new Actor(screenWidth / 2, screenHeight / 2);
+        setWeapon('gun');
+        for (let i = 0; i < 5; i++) spawnSafeAsteroid();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function spawnSafeAsteroid() {
+        let x, y, dist;
+        do {
+            x = Math.random() * screenWidth; y = Math.random() * screenHeight;
+            const dx = x - player.x; const dy = y - player.y;
+            dist = Math.sqrt(dx*dx + dy*dy);
+        } while (dist < 280);
+        asteroids.push(new Asteroid(x, y));
+    }
+
+    function checkCollision(obj1, obj2) {
+        const dx = obj1.x - obj2.x; const dy = obj1.y - obj2.y;
+        const radiusSum = obj1.radius + obj2.radius;
+        return (dx * dx + dy * dy) < (radiusSum * radiusSum);
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+
+        ctx.save();
+        if (shakeAmount > 0) {
+            ctx.translate((Math.random() - 0.5) * shakeAmount, (Math.random() - 0.5) * shakeAmount);
+            shakeAmount *= 0.9;
+        }
+
+        ctx.clearRect(0, 0, screenWidth, screenHeight);
+        
+        player.update();
+        player.draw();
+        
+        clones.forEach(c => {
+            c.update(player);
+            c.draw();
+        });
+
+        // Universal Fire Trigger
+        let delay = 220;
+        if (player.weaponType === 'bomb') delay = 1000;
+        else if (player.weaponType === 'triple') delay = 500;
+        else if (player.weaponType === 'burst') delay = 700;
+
+        if ((keys['Space'] || keys['Enter'] || keys['NumpadEnter'] || touchState.shoot) && Date.now() - player.lastShot > delay) {
+            player.shoot();
+            clones.forEach(c => c.shoot());
+        }
+
+        for (let i = asteroids.length - 1; i >= 0; i--) {
+            const a = asteroids[i];
+            a.update(); a.draw();
+
+            if (player.blink === 0 && checkCollision(player, a)) {
+                lives--; livesDisplay.innerText = `LIVES: ${lives}`;
+                createExplosion(player.x, player.y, '#00f2ff', 60, 12);
+                shakeAmount = 50;
+                if (lives <= 0) {
+                    gameActive = false;
+                    overlay.classList.remove('hidden');
+                    gameOverMenu.classList.remove('hidden');
+                    finalScoreTxt.innerText = `Final Score: ${score}`;
+                    ctx.restore(); return;
+                } else {
+                    player.x = screenWidth/2; player.y = screenHeight/2;
+                    player.velocity = {x:0, y:0};
+                    player.blink = 150;
+                }
+            }
+
+            if (a.pendingDestroy) {
+                createExplosion(a.x, a.y, '#64748b', 30, 6);
+                if (a.level > 1) {
+                    asteroids.push(new Asteroid(a.x, a.y, null, a.level - 1));
+                    asteroids.push(new Asteroid(a.x, a.y, null, a.level - 1));
+                }
+                score += (4 - a.level) * 250;
+                scoreDisplay.innerText = `SCORE: ${score}`;
+                asteroids.splice(i, 1);
+            }
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const b = bullets[i];
+            b.update();
+            if (b.life <= 0 || b.destroyed) { bullets.splice(i, 1); continue; }
+            b.draw();
+            for (let j = asteroids.length - 1; j >= 0; j--) {
+                const a = asteroids[j];
+                if (checkCollision(b, a)) { b.explode(); if (b.type !== 'bomb') a.pendingDestroy = true; break; }
+            }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i]; p.update(); p.draw();
+            if (p.alpha <= 0) particles.splice(i, 1);
+        }
+
+        if (asteroids.length < 5 + Math.floor(score / 6000)) spawnSafeAsteroid();
+        ctx.restore();
+        requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = resize;
+</script>
+</body>
+</html>
